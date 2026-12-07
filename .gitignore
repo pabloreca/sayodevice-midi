@@ -1,0 +1,10 @@
+.DS_Store
+.build/
+node_modules/
+test-results/
+out/
+__pycache__/
+.cache/
+*.bin
+backup-keys-*.txt
+vendor/
