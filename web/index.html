@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A2G2 MIDI</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #1b1f27; --panel: #242a35; --key: #2f3745; --border: #3b4454;
+    --ink: #e8eaf0; --muted: #8c94a6;
+    --note: #f2b84b; --cc: #5cc8d6; --program: #b39cf0; --none: #6b7385; --error: #ff8f80;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+         font: 16px/1.45 "Avenir Next", "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  main { max-width: 1040px; margin: 0 auto; padding: 36px 24px 64px; }
+  header { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-bottom: 28px; }
+  h1 { font-size: 26px; font-weight: 600; margin: 0 auto 0 0; letter-spacing: .01em; }
+  #status { color: var(--muted); max-width: 46ch; }
+  #status.error { color: var(--error); }
+  #connect { font: inherit; font-weight: 600; padding: 9px 18px; border-radius: 999px; border: 0; background: var(--ink); color: var(--bg); cursor: pointer; }
+  #connect:disabled { opacity: .4; cursor: default; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+  .desk { display: grid; grid-template-columns: minmax(300px, 460px) minmax(300px, 1fr); gap: 32px; align-items: start; }
+  .desk > * { min-width: 0; }
+  @media (max-width: 820px) { .desk { grid-template-columns: 1fr; } }
+  @media (max-width: 480px) { main { padding: 24px 14px 48px; } #pad { padding: 10px; gap: 7px; } .cap .what { font-size: 17px; } .cap .n { top: 3px; left: 6px; font-size: 11px; } .cap .channel { font-size: 11px; } .fields { gap: 8px; } }
+
+  #pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 16px; background: #14171d; border-radius: 22px; }
+  .cap { --color: var(--none); aspect-ratio: 1; position: relative; display: grid; place-content: center; text-align: center; gap: 2px;
+         font: inherit; color: var(--ink); background: var(--key); border: 2px solid transparent; border-bottom: 5px solid #1f2530;
+         border-radius: 12px; cursor: pointer; padding: 4px; }
+  .cap[data-kind=note] { --color: var(--note); }
+  .cap[data-kind=cc] { --color: var(--cc); }
+  .cap[data-kind=program] { --color: var(--program); }
+  .cap .n { position: absolute; top: 6px; left: 9px; font-size: 12px; color: var(--muted); }
+  .cap .what { font-size: 21px; font-weight: 600; color: var(--color); line-height: 1.1; }
+  .cap .channel { font-size: 12px; color: var(--muted); }
+  .cap[aria-pressed=true] { border-color: var(--ink); border-bottom-color: var(--ink); }
+  .cap.down { background: var(--color); transform: translateY(3px); border-bottom-width: 2px; margin-bottom: 3px; }
+  .cap.down .what, .cap.down .n, .cap.down .channel { color: #14171d; }
+  .cap:disabled { cursor: default; opacity: .45; }
+
+  #editor { background: var(--panel); border-radius: 22px; padding: 24px; display: grid; gap: 22px; }
+  #editor[data-kind=note] { --color: var(--note); }
+  #editor[data-kind=cc] { --color: var(--cc); }
+  #editor[data-kind=program] { --color: var(--program); }
+  #editor[data-kind=none] { --color: var(--none); }
+  #editor h2 { margin: 0; font-size: 20px; font-weight: 600; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  #saved { font-size: 14px; font-weight: 400; color: var(--muted); }
+  #saved.error { color: var(--error); }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 8px; }
+  legend, .field > span { padding: 0; font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+  .choices { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--bg); border-radius: 12px; padding: 4px; gap: 4px; }
+  .choices label { position: relative; }
+  .choices input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .choices span { display: block; text-align: center; padding: 9px 6px; border-radius: 9px; color: var(--muted); font-weight: 500; }
+  .choices input:checked + span { background: var(--color); color: #14171d; font-weight: 600; }
+  .choices input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .choices input:disabled + span { opacity: .45; }
+  #hint { margin: 0; font-size: 14px; color: var(--muted); min-height: 1.45em; }
+  .fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .field { display: grid; }
+  .field input, .field select { font: inherit; font-size: 20px; font-weight: 600; width: 100%; padding: 9px 12px; border-radius: 12px;
+         border: 2px solid var(--border); background: var(--bg); color: var(--ink); }
+  .field input:focus, .field select:focus { border-color: var(--color); outline: 0; }
+  .field small { font-size: 14px; color: var(--color); min-height: 1.45em; margin-top: 4px; }
+  .colors { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .field input[type=color] { height: 48px; padding: 4px; cursor: pointer; }
+  .cap .led { position: absolute; top: 9px; right: 9px; width: 10px; height: 10px; border-radius: 50%; background: var(--led, transparent); box-shadow: 0 0 10px 2px var(--led, transparent); }
+  .cap.down .led { box-shadow: none; outline: 1px solid #14171d; }
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: no-preference) { .cap { transition: transform .05s; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>A2G2 MIDI</h1>
+    <span id="status">Conecta el teclado para ver qué manda cada tecla.</span>
+    <button id="connect">Conectar teclado</button>
+  </header>
+
+  <div class="desk">
+    <section id="pad" aria-label="Teclas"></section>
+
+    <form id="editor" data-kind="none" autocomplete="off">
+      <h2><span id="title">Tecla 1</span><span id="saved" role="status"></span></h2>
+
+      <fieldset>
+        <legend>Qué manda</legend>
+        <div class="choices">
+          <label><input type="radio" name="kind" value="note"><span>Nota</span></label>
+          <label><input type="radio" name="kind" value="cc"><span>CC</span></label>
+          <label><input type="radio" name="kind" value="program"><span>Programa</span></label>
+          <label><input type="radio" name="kind" value="none"><span>Nada</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset id="behaviour">
+        <legend>Cómo actúa el botón</legend>
+        <div class="choices">
+          <label><input type="radio" name="behaviour" value="momentary"><span>Pulsador</span></label>
+          <label><input type="radio" name="behaviour" value="switch"><span>Interruptor</span></label>
+        </div>
+      </fieldset>
+
+      <p id="hint"></p>
+
+      <div class="fields">
+        <label class="field" id="f-d1"><span></span><input name="d1" type="number" min="0" max="127" inputmode="numeric"><small></small></label>
+        <label class="field" id="f-d2"><span></span><input name="d2" type="number" min="0" max="127" inputmode="numeric"><small></small></label>
+        <label class="field" id="f-channel"><span>Canal</span><select name="channel"></select><small></small></label>
+      </div>
+
+      <fieldset>
+        <legend>Luz de la tecla</legend>
+        <div class="choices">
+          <label><input type="radio" name="light" value="keypad"><span>La del teclado</span></label>
+          <label><input type="radio" name="light" value="state"><span>Según el estado</span></label>
+        </div>
+      </fieldset>
+      <div class="colors" id="colors">
+        <label class="field"><span>Apagada</span><input name="off" type="color"></label>
+        <label class="field"><span>Encendida</span><input name="on" type="color"></label>
+      </div>
+    </form>
+  </div>
+</main>
+
+<script type="module">
+import { Keypad, KEYS, noteName } from "./sayo.js";
+
+// Indexed by the firmware's message type.
+const KINDS = ["none", "note", "cc", "program"];
+const kindOf = (type) => KINDS[type] ?? "none";
+const HINTS = {
+  note: ["Nota encendida al pulsar y apagada al soltar.", "Una pulsación enciende la nota y la siguiente la apaga."],
+  cc: ["Manda el valor al pulsar y 0 al soltar.", "Una pulsación manda el valor y la siguiente manda 0."],
+  program: ["Cambia de programa al pulsar.", "Cambia de programa al pulsar."],
+  none: ["No manda MIDI. Encendida mientras se pulsa.", "No manda MIDI. Cada pulsación la enciende o la apaga."],
+};
+const FIELDS = {
+  note: { d1: "Nota", d2: "Velocidad" },
+  cc: { d1: "Número de CC", d2: "Valor" },
+  program: { d1: "Programa", d2: null },
+  none: { d1: null, d2: null },
+};
+
+const $ = (s, el = document) => el.querySelector(s);
+const editor = $("#editor");
+const caps = [];
+const map = Array.from({ length: KEYS }, (_, k) => ({ type: 1, channel: 1, d1: 60 + k, d2: 127, switch: false, light: false, off: "#000000", on: "#000000", active: false }));
+let keypad = null, ready = false, selected = 0;
+
+const status = (text, error = false) => { $("#status").textContent = text; $("#status").classList.toggle("error", error); };
+const saved = (text, error = false) => { $("#saved").textContent = text; $("#saved").classList.toggle("error", error); };
+
+function paintCap(key) {
+  const m = map[key], kind = kindOf(m.type), cap = caps[key];
+  cap.dataset.kind = kind;
+  $(".what", cap).textContent = kind === "note" ? noteName(m.d1) : kind === "cc" ? `CC ${m.d1}` : kind === "program" ? `PC ${m.d1}` : "—";
+  $(".channel", cap).textContent = kind === "none" ? "" : `canal ${m.channel}`;
+  cap.setAttribute("aria-label", `Tecla ${key + 1}: ${$(".what", cap).textContent} ${$(".channel", cap).textContent}`.trim());
+  // The dot mimics the key's LED when the firmware is driving it from the key state.
+  if (m.light) cap.style.setProperty("--led", m.active ? m.on : m.off); else cap.style.removeProperty("--led");
+  cap.dataset.state = m.active ? "on" : "off";
+}
+
+function paintEditor() {
+  const m = map[selected], kind = kindOf(m.type);
+  editor.dataset.kind = kind;
+  $("#title").textContent = `Tecla ${selected + 1}`;
+  editor.elements.kind.value = kind;
+  editor.elements.behaviour.value = m.switch ? "switch" : "momentary";
+  $("#behaviour").hidden = kind === "program";
+  $("#hint").textContent = HINTS[kind][m.switch ? 1 : 0];
+  editor.elements.light.value = m.light ? "state" : "keypad";
+  $("#colors").hidden = !m.light;
+  editor.elements.off.value = m.off;
+  editor.elements.on.value = m.on;
+  for (const name of ["d1", "d2"]) {
+    const field = $(`#f-${name}`), label = FIELDS[kind][name];
+    field.hidden = label === null;
+    $("span", field).textContent = label ?? "";
+    editor.elements[name].value = m[name];
+  }
+  $("#f-d1 small").textContent = kind === "note" ? noteName(m.d1) : "";
+  $("#f-channel").hidden = kind === "none";
+  editor.elements.channel.value = m.channel;
+  for (const el of editor.elements) el.disabled = !ready;
+  caps.forEach((cap, k) => cap.setAttribute("aria-pressed", String(k === selected)));
+}
+
+function select(key) {
+  selected = key;
+  saved("");
+  paintEditor();
+}
+
+function fromEditor() {
+  const old = map[selected], kind = editor.elements.kind.value;
+  const num = (name) => Math.min(127, Math.max(0, Math.round(Number(editor.elements[name].value) || 0)));
+  const m = { type: KINDS.indexOf(kind), channel: Number(editor.elements.channel.value), d1: num("d1"), d2: num("d2"),
+              switch: kind !== "program" && editor.elements.behaviour.value === "switch",
+              light: editor.elements.light.value === "state", off: editor.elements.off.value, on: editor.elements.on.value };
+  // Black for both states would look broken the first time: start with dim and white.
+  if (m.light && !old.light && m.off === "#000000" && m.on === "#000000") { m.off = "#101010"; m.on = "#ffffff"; }
+  // A velocity or CC value of 0 inherited from another type would be silent.
+  if (kindOf(old.type) !== kind && (kind === "note" || kind === "cc") && m.d2 === 0) m.d2 = 127;
+  return m;
+}
+
+for (let c = 1; c <= 16; c++) editor.elements.channel.append(new Option(c, c));
+for (let key = 0; key < KEYS; key++) {
+  const cap = document.createElement("button");
+  cap.type = "button";
+  cap.className = "cap";
+  cap.dataset.key = key;
+  cap.innerHTML = `<span class="n">${key + 1}</span><span class="led"></span><span class="what"></span><span class="channel"></span>`;
+  cap.addEventListener("click", () => select(key));
+  caps.push(cap);
+  $("#pad").append(cap);
+  paintCap(key);
+}
+paintEditor();
+
+editor.addEventListener("submit", (e) => e.preventDefault());
+editor.addEventListener("change", async () => {
+  const key = selected;
+  try {
+    map[key] = await keypad.writeKey(key, fromEditor());
+    paintCap(key);
+    if (key === selected) { paintEditor(); saved("Guardado en el teclado"); }
+  } catch (e) { saved(e.message, true); }
+});
+
+async function open(device) {
+  if (!device.opened) await device.open();
+  keypad = new Keypad(device);
+  keypad.onkey = ({ key, down }) => {
+    if (!caps[key]) return;
+    caps[key].classList.toggle("down", down);
+    // Broadcasts carry presses, not state: apply the same rule the firmware does.
+    const m = map[key];
+    if (m.switch) { if (down) m.active = !m.active; } else m.active = down;
+    paintCap(key);
+    if (down && ready && key !== selected) select(key);
+  };
+  const version = await keypad.version();
+  const first = await keypad.readKey(0);
+  if (!first) {
+    status(`Este teclado lleva el firmware ${version} de fábrica, sin MIDI. Graba primero el firmware MIDI y vuelve a conectar.`, true);
+    return;
+  }
+  for (let key = 0; key < KEYS; key++) {
+    map[key] = key === 0 ? first : await keypad.readKey(key);
+    paintCap(key);
+  }
+  ready = true;
+  paintEditor();
+  $("#connect").hidden = true;
+  status(`Conectado, firmware ${version} MIDI. Pulsa una tecla del teclado para editarla.`);
+}
+
+const isKeypad = (d) => d.vendorId === 0x8089 && d.collections.some((c) => c.usagePage === 0xff00);
+$("#connect").addEventListener("click", async () => {
+  try {
+    const [device] = await navigator.hid.requestDevice({ filters: [{ vendorId: 0x8089, usagePage: 0xff00 }] });
+    if (device) await open(device);
+  } catch (e) { status(e.message, true); }
+});
+if (!navigator.hid) {
+  status("Este navegador no puede hablar con el teclado. Abre la página en Chrome o Edge.", true);
+  $("#connect").disabled = true;
+} else {
+  navigator.hid.getDevices().then((list) => {
+    const device = list.find(isKeypad);
+    if (device) open(device).catch((e) => status(e.message, true));
+  });
+}
+</script>
+</body>
+</html>
