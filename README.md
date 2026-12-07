@@ -63,8 +63,8 @@ In Chrome, on [sayodevice.com](https://sayodevice.com):
 ## Configure
 
 Open <https://pabloreca.github.io/sayodevice-midi/> in Chrome or Edge and click
-"Conectar teclado". The interface is in Spanish. Pressing a key on the keypad selects it,
-and every change is written to the keypad immediately.
+"Connect keypad". Pressing a key on the keypad selects it, and every change is written to
+the keypad immediately.
 
 To run the page locally:
 
