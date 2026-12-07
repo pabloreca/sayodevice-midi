@@ -29,7 +29,7 @@ test("shows what each key sends and edits the selected one", async ({ page }) =>
   await expect(kind(page, "Nota")).toBeChecked();
   await expect(editor(page).getByRole("radio", { name: "Pulsador" })).toBeChecked();
   await expect(editor(page).getByRole("radio", { name: "La del teclado" })).toBeChecked();
-  await expect(page.locator("#colors")).toBeHidden();
+  await expect(page.locator("#colors")).toBeVisible();
   await expect(page.locator("#f-d1 small")).toHaveText("C3");
 
   await editor(page).locator("[name=d1]").fill("36");
@@ -111,8 +111,13 @@ test("the key light follows its state with the chosen colours", async ({ page })
   await expect(cap(page, 4)).toHaveAttribute("data-state", "off");
 
   await editor(page).getByRole("radio", { name: "La del teclado" }).check();
-  await expect(page.locator("#colors")).toBeHidden();
+  await expect(page.locator("#colors")).toBeVisible();
   await expect.poll(led).toBe("");
+
+  // Picking a colour is enough to turn the key's own light back on.
+  await editor(page).locator("[name=on]").fill("#0040ff");
+  await expect(editor(page).getByRole("radio", { name: "Según el estado" })).toBeChecked();
+  await expect.poll(async () => (await fakeMap(page, 4)).slice(4)).toEqual([2, 0x20, 0, 0, 0, 0x40, 0xff]);
 });
 
 test("program change, nothing, and out-of-range values", async ({ page }) => {

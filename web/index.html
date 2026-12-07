@@ -178,7 +178,6 @@ function paintEditor() {
   $("#behaviour").hidden = kind === "program";
   $("#hint").textContent = HINTS[kind][m.switch ? 1 : 0];
   editor.elements.light.value = m.light ? "state" : "keypad";
-  $("#colors").hidden = !m.light;
   editor.elements.off.value = m.off;
   editor.elements.on.value = m.on;
   for (const name of ["d1", "d2"]) {
@@ -228,8 +227,10 @@ for (let key = 0; key < KEYS; key++) {
 paintEditor();
 
 editor.addEventListener("submit", (e) => e.preventDefault());
-editor.addEventListener("change", async () => {
+editor.addEventListener("change", async (e) => {
   const key = selected;
+  // Choosing a colour means the key's light should follow its state.
+  if (e.target.name === "off" || e.target.name === "on") editor.elements.light.value = "state";
   try {
     map[key] = await keypad.writeKey(key, fromEditor());
     paintCap(key);
