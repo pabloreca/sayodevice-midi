@@ -149,8 +149,13 @@ test("program change, nothing, and out-of-range values", async ({ page }) => {
 test("pressing a physical key highlights and selects it", async ({ page }) => {
   await connect(page);
   await expect(page.locator("#status")).toContainText("Connected");
+  const padBefore = await page.locator("#pad").boundingBox();
+  const below = await cap(page, 14).boundingBox();
   await page.evaluate(() => { window.__fake.uptime(); window.__fake.press(10, true); });
   await expect(cap(page, 10)).toHaveClass(/down/);
+  // A pressed key must not change the layout around it.
+  expect(await page.locator("#pad").boundingBox()).toEqual(padBefore);
+  expect(await cap(page, 14).boundingBox()).toEqual(below);
   await expect(page.locator(".cap.down")).toHaveCount(1);
   await expect(page.locator("#title")).toHaveText("Key 11");
   await expect(editor(page).locator("[name=d1]")).toHaveValue("70");
