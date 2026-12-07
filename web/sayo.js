@@ -72,7 +72,7 @@ export class Keypad {
     while (this.pending) await this.pending.promise.catch(() => {});
     const p = { cmd };
     p.promise = new Promise((resolve, reject) => { p.resolve = resolve; p.reject = reject; });
-    p.timer = setTimeout(() => { this.pending = null; p.reject(new Error("El teclado no responde")); }, 1500);
+    p.timer = setTimeout(() => { this.pending = null; p.reject(new Error("The keypad is not responding")); }, 1500);
     this.pending = p;
     await this.device.sendReport(REPORT_ID, request(cmd, index, payload));
     return p.promise;
@@ -92,7 +92,7 @@ export class Keypad {
 
   async writeKey(key, m) {
     const r = await this.ask(CMD_MIDI, key, encode(m));
-    if (r.status !== 0) throw new Error(`El teclado rechazó el cambio (estado ${r.status})`);
+    if (r.status !== 0) throw new Error(`The keypad rejected the change (status ${r.status})`);
     return decode(r.payload);
   }
 }

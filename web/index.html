@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -79,31 +79,31 @@
 <main>
   <header>
     <h1>A2G2 MIDI</h1>
-    <span id="status">Conecta el teclado para ver qué manda cada tecla.</span>
-    <button id="connect">Conectar teclado</button>
+    <span id="status">Connect the keypad to see what each key sends.</span>
+    <button id="connect">Connect keypad</button>
   </header>
 
   <div class="desk">
-    <section id="pad" aria-label="Teclas"></section>
+    <section id="pad" aria-label="Keys"></section>
 
     <form id="editor" data-kind="none" autocomplete="off">
-      <h2><span id="title">Tecla 1</span><span id="saved" role="status"></span></h2>
+      <h2><span id="title">Key 1</span><span id="saved" role="status"></span></h2>
 
       <fieldset>
-        <legend>Qué manda</legend>
+        <legend>Sends</legend>
         <div class="choices">
-          <label><input type="radio" name="kind" value="note"><span>Nota</span></label>
+          <label><input type="radio" name="kind" value="note"><span>Note</span></label>
           <label><input type="radio" name="kind" value="cc"><span>CC</span></label>
-          <label><input type="radio" name="kind" value="program"><span>Programa</span></label>
-          <label><input type="radio" name="kind" value="none"><span>Nada</span></label>
+          <label><input type="radio" name="kind" value="program"><span>Program</span></label>
+          <label><input type="radio" name="kind" value="none"><span>Nothing</span></label>
         </div>
       </fieldset>
 
       <fieldset id="behaviour">
-        <legend>Cómo actúa el botón</legend>
+        <legend>Button behaviour</legend>
         <div class="choices">
-          <label><input type="radio" name="behaviour" value="momentary"><span>Pulsador</span></label>
-          <label><input type="radio" name="behaviour" value="switch"><span>Interruptor</span></label>
+          <label><input type="radio" name="behaviour" value="momentary"><span>Momentary</span></label>
+          <label><input type="radio" name="behaviour" value="switch"><span>Toggle</span></label>
         </div>
       </fieldset>
 
@@ -112,19 +112,19 @@
       <div class="fields">
         <label class="field" id="f-d1"><span></span><input name="d1" type="number" min="0" max="127" inputmode="numeric"><small></small></label>
         <label class="field" id="f-d2"><span></span><input name="d2" type="number" min="0" max="127" inputmode="numeric"><small></small></label>
-        <label class="field" id="f-channel"><span>Canal</span><select name="channel"></select><small></small></label>
+        <label class="field" id="f-channel"><span>Channel</span><select name="channel"></select><small></small></label>
       </div>
 
       <fieldset>
-        <legend>Luz de la tecla</legend>
+        <legend>Key light</legend>
         <div class="choices">
-          <label><input type="radio" name="light" value="keypad"><span>La del teclado</span></label>
-          <label><input type="radio" name="light" value="state"><span>Según el estado</span></label>
+          <label><input type="radio" name="light" value="keypad"><span>Keypad effect</span></label>
+          <label><input type="radio" name="light" value="state"><span>Follows state</span></label>
         </div>
       </fieldset>
       <div class="colors" id="colors">
-        <label class="field"><span>Apagada</span><input name="off" type="color"></label>
-        <label class="field"><span>Encendida</span><input name="on" type="color"></label>
+        <label class="field"><span>Off</span><input name="off" type="color"></label>
+        <label class="field"><span>On</span><input name="on" type="color"></label>
       </div>
     </form>
   </div>
@@ -137,15 +137,15 @@ import { Keypad, KEYS, noteName } from "./sayo.js";
 const KINDS = ["none", "note", "cc", "program"];
 const kindOf = (type) => KINDS[type] ?? "none";
 const HINTS = {
-  note: ["Nota encendida al pulsar y apagada al soltar.", "Una pulsación enciende la nota y la siguiente la apaga."],
-  cc: ["Manda el valor al pulsar y 0 al soltar.", "Una pulsación manda el valor y la siguiente manda 0."],
-  program: ["Cambia de programa al pulsar.", "Cambia de programa al pulsar."],
-  none: ["No manda MIDI. Encendida mientras se pulsa.", "No manda MIDI. Cada pulsación la enciende o la apaga."],
+  note: ["Note on when pressed, note off when released.", "One press turns the note on, the next turns it off."],
+  cc: ["Sends the value when pressed and 0 when released.", "One press sends the value, the next sends 0."],
+  program: ["Sends the program change when pressed.", "Sends the program change when pressed."],
+  none: ["Sends no MIDI. On while held.", "Sends no MIDI. Each press turns it on or off."],
 };
 const FIELDS = {
-  note: { d1: "Nota", d2: "Velocidad" },
-  cc: { d1: "Número de CC", d2: "Valor" },
-  program: { d1: "Programa", d2: null },
+  note: { d1: "Note", d2: "Velocity" },
+  cc: { d1: "CC number", d2: "Value" },
+  program: { d1: "Program", d2: null },
   none: { d1: null, d2: null },
 };
 
@@ -162,8 +162,8 @@ function paintCap(key) {
   const m = map[key], kind = kindOf(m.type), cap = caps[key];
   cap.dataset.kind = kind;
   $(".what", cap).textContent = kind === "note" ? noteName(m.d1) : kind === "cc" ? `CC ${m.d1}` : kind === "program" ? `PC ${m.d1}` : "—";
-  $(".channel", cap).textContent = kind === "none" ? "" : `canal ${m.channel}`;
-  cap.setAttribute("aria-label", `Tecla ${key + 1}: ${$(".what", cap).textContent} ${$(".channel", cap).textContent}`.trim());
+  $(".channel", cap).textContent = kind === "none" ? "" : `channel ${m.channel}`;
+  cap.setAttribute("aria-label", `Key ${key + 1}: ${$(".what", cap).textContent} ${$(".channel", cap).textContent}`.trim());
   // The dot mimics the key's LED when the firmware is driving it from the key state.
   if (m.light) cap.style.setProperty("--led", m.active ? m.on : m.off); else cap.style.removeProperty("--led");
   cap.dataset.state = m.active ? "on" : "off";
@@ -172,7 +172,7 @@ function paintCap(key) {
 function paintEditor() {
   const m = map[selected], kind = kindOf(m.type);
   editor.dataset.kind = kind;
-  $("#title").textContent = `Tecla ${selected + 1}`;
+  $("#title").textContent = `Key ${selected + 1}`;
   editor.elements.kind.value = kind;
   editor.elements.behaviour.value = m.switch ? "switch" : "momentary";
   $("#behaviour").hidden = kind === "program";
@@ -234,7 +234,7 @@ editor.addEventListener("change", async (e) => {
   try {
     map[key] = await keypad.writeKey(key, fromEditor());
     paintCap(key);
-    if (key === selected) { paintEditor(); saved("Guardado en el teclado"); }
+    if (key === selected) { paintEditor(); saved("Saved to the keypad"); }
   } catch (e) { saved(e.message, true); }
 });
 
@@ -253,7 +253,7 @@ async function open(device) {
   const version = await keypad.version();
   const first = await keypad.readKey(0);
   if (!first) {
-    status(`Este teclado lleva el firmware ${version} de fábrica, sin MIDI. Graba primero el firmware MIDI y vuelve a conectar.`, true);
+    status(`This keypad runs stock firmware ${version}, without MIDI. Flash the MIDI firmware first, then connect again.`, true);
     return;
   }
   for (let key = 0; key < KEYS; key++) {
@@ -263,7 +263,7 @@ async function open(device) {
   ready = true;
   paintEditor();
   $("#connect").hidden = true;
-  status(`Conectado, firmware ${version} MIDI. Pulsa una tecla del teclado para editarla.`);
+  status(`Connected, MIDI firmware ${version}. Press a key on the keypad to edit it.`);
 }
 
 const isKeypad = (d) => d.vendorId === 0x8089 && d.collections.some((c) => c.usagePage === 0xff00);
@@ -274,7 +274,7 @@ $("#connect").addEventListener("click", async () => {
   } catch (e) { status(e.message, true); }
 });
 if (!navigator.hid) {
-  status("Este navegador no puede hablar con el teclado. Abre la página en Chrome o Edge.", true);
+  status("This browser cannot talk to the keypad. Open the page in Chrome or Edge.", true);
   $("#connect").disabled = true;
 } else {
   navigator.hid.getDevices().then((list) => {
