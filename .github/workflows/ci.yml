@@ -1,0 +1,53 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  firmware-host:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: firmware
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p out
+      - run: cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -DHOST_TEST -o out/host_test test/host_test.c patch/midi.c
+      - run: out/host_test
+
+  firmware-emulator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang lld llvm
+      - uses: astral-sh/setup-uv@v6
+      # Keeps the job working if the vendor replaces the file; build.py still checks its MD5.
+      - uses: actions/cache@v4
+        with:
+          path: firmware/.cache
+          key: vendor-firmware-${{ hashFiles('firmware/build.py') }}
+      - run: uv run --with unicorn python test/emu_test.py
+        working-directory: firmware
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test
